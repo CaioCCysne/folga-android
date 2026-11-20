@@ -1,0 +1,25 @@
+# Folga (Android nativo)
+
+Quanto você ainda pode faltar. App Android nativo em Kotlin + Jetpack Compose para controlar faltas e atestados da faculdade.
+
+- Matérias editáveis: aulas por dia, % por aula e limite de faltas
+- Faltas e atestados contados em dias; cada dia de atestado anula um dia de falta
+- Situação por cor: lima (tranquilo), tangerina (atenção), coral (limite)
+- Backup por código, compatível com a versão web
+- Modo claro e escuro, ícone adaptativo, vibração ao marcar falta
+
+## Baixar o APK
+
+Cada envio para `main` gera um APK pelo GitHub Actions e publica em **Releases**.
+No celular, abra a release mais recente, baixe `folga.apk` e instale
+(o Android pede para permitir a instalação de apps do navegador).
+
+## Compilar localmente
+
+Abra a pasta no Android Studio e use **Build → Build APK(s)**, ou rode `gradle assembleRelease` com JDK 17 e o Android SDK 35.
+
+## Sobre a chave de assinatura
+
+`app/folga.keystore` é uma chave criada só para este app, com senha no `app/build.gradle.kts`,
+para que cada nova versão instale por cima da anterior. Serve para uso pessoal.
+Para publicar na Play Store, gere uma chave nova e guarde a senha em Secrets do GitHub.
