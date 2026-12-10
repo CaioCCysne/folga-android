@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Folga"
+rootProject.name = "Fap-organizer"
 include(":app")

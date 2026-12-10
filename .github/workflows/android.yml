@@ -27,18 +27,18 @@ jobs:
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Renomear APK
-        run: cp app/build/outputs/apk/release/app-release.apk folga.apk
+        run: cp app/build/outputs/apk/release/app-release.apk fap-organizer.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: folga-apk
-          path: folga.apk
+          name: fap-organizer-apk
+          path: fap-organizer.apk
 
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Folga 1.0.${{ github.run_number }}
-          body: Baixe o arquivo folga.apk abaixo e abra no celular para instalar.
-          files: folga.apk
+          name: Fap-organizer 1.0.${{ github.run_number }}
+          body: Baixe o arquivo fap-organizer.apk abaixo e abra no celular para instalar.
+          files: fap-organizer.apk
           make_latest: true

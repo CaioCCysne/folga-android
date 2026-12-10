@@ -80,6 +80,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -372,8 +373,9 @@ private fun Cabecalho(resumos: List<Pair<String, String>>, rodape: String, onMen
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "folga", color = Branco, fontSize = 32.sp, lineHeight = 34.sp,
-                    fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp,
+                    "Fap-organizer", color = Branco, fontSize = 26.sp, lineHeight = 30.sp,
+                    fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                 )
                 Text(semestre(), color = Color(0xFFDCE1FF), fontSize = 14.sp)
             }

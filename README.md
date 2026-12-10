@@ -1,6 +1,6 @@
-# Folga (Android nativo)
+# Fap-organizer (Android nativo)
 
-Quanto você ainda pode faltar. App Android nativo em Kotlin + Jetpack Compose para controlar faltas e atestados da faculdade.
+Organizador da faculdade. App Android nativo em Kotlin + Jetpack Compose para controlar faltas, atestados e notas do semestre.
 
 - Matérias editáveis: aulas por dia, % por aula e limite de faltas
 - Faltas e atestados contados em dias; cada dia de atestado anula um dia de falta
@@ -12,7 +12,7 @@ Quanto você ainda pode faltar. App Android nativo em Kotlin + Jetpack Compose p
 ## Baixar o APK
 
 Cada envio para `main` gera um APK pelo GitHub Actions e publica em **Releases**.
-No celular, abra a release mais recente, baixe `folga.apk` e instale
+No celular, abra a release mais recente, baixe `fap-organizer.apk` e instale
 (o Android pede para permitir a instalação de apps do navegador).
 
 ## Compilar localmente
