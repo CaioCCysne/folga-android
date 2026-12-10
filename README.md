@@ -5,6 +5,7 @@ Quanto você ainda pode faltar. App Android nativo em Kotlin + Jetpack Compose p
 - Matérias editáveis: aulas por dia, % por aula e limite de faltas
 - Faltas e atestados contados em dias; cada dia de atestado anula um dia de falta
 - Situação por cor: lima (tranquilo), tangerina (atenção), coral (limite)
+- Aba **Notas**: média parcial do semestre (AVP1 × 0,4 + AVP2 × 0,4 + média dos 4 TDEs × 0,2), nota necessária na AVP2 e média de aprovação ajustável
 - Backup por código, compatível com a versão web
 - Modo claro e escuro, ícone adaptativo, vibração ao marcar falta
 

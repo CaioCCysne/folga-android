@@ -29,16 +29,22 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -53,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,11 +90,15 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+private enum class Aba { FALTAS, NOTAS }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolgaApp(store: Store) {
     val p = LocalPaleta.current
     var lista by remember { mutableStateOf(store.load()) }
+    var meta by remember { mutableStateOf(store.loadMeta()) }
+    var aba by rememberSaveable { mutableStateOf(Aba.FALTAS) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -95,6 +106,7 @@ fun FolgaApp(store: Store) {
     var editorAberto by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<Materia?>(null) }
     var backupAberto by remember { mutableStateOf(false) }
+    var notasDe by remember { mutableStateOf<Materia?>(null) }
 
     fun atualizar(nova: List<Materia>) {
         lista = nova
@@ -128,20 +140,66 @@ fun FolgaApp(store: Store) {
         }
     }
 
-    // Resumo do topo
-    val folgaMinima = lista.minOfOrNull { it.dias(max(0, it.restantes)) } ?: 0.0
-    val aulasFaltadas = lista.sumOf { it.faltasValidas }
-    val emRisco = lista.count { it.faltasValidas >= it.limiteAulas * 0.75 }
+    // Resumo do topo, conforme a aba
+    val resumos: List<Pair<String, String>>
+    val rodape: String
+    if (aba == Aba.FALTAS) {
+        val folgaMinima = lista.minOfOrNull { it.dias(max(0, it.restantes)) } ?: 0.0
+        val aulasFaltadas = lista.sumOf { it.faltasValidas }
+        val emRisco = lista.count { it.faltasValidas >= it.limiteAulas * 0.75 }
+        resumos = listOf(
+            nf(folgaMinima) to (if (folgaMinima == 1.0) "dia de folga*" else "dias de folga*"),
+            "$aulasFaltadas" to "aulas faltadas",
+            "$emRisco" to "em risco",
+        )
+        rodape = "* na matéria mais apertada"
+    } else {
+        val resultados = lista.map { it.notas.resultado(meta) }
+        val medias = resultados.filterIsInstance<ResultadoNotas.Media>().map { it.valor }
+        val aprovadas = resultados.count { it.situacao == SituacaoNota.APROVADO || it.situacao == SituacaoNota.GARANTIDO }
+        val emRisco = resultados.count {
+            it.situacao == SituacaoNota.ABAIXO || it.situacao == SituacaoNota.ATENCAO || it.situacao == SituacaoNota.INALCANCAVEL
+        }
+        resumos = listOf(
+            (if (medias.isEmpty()) "–" else nf2(medias.average())) to "média geral*",
+            "$aprovadas" to if (aprovadas == 1) "aprovada" else "aprovadas",
+            "$emRisco" to "em risco",
+        )
+        rodape = "* das matérias com a AVP2 lançada"
+    }
 
     Scaffold(
         containerColor = p.fundo,
         topBar = {
-            Cabecalho(
-                folgaMinima = folgaMinima,
-                aulasFaltadas = aulasFaltadas,
-                emRisco = emRisco,
-                onMenu = { backupAberto = true },
-            )
+            Cabecalho(resumos = resumos, rodape = rodape, onMenu = { backupAberto = true })
+        },
+        bottomBar = {
+            Column {
+                HorizontalDivider(color = p.linha)
+                NavigationBar(containerColor = p.superficie, tonalElevation = 0.dp) {
+                    val cores = NavigationBarItemDefaults.colors(
+                        selectedIconColor = LimaTinta,
+                        selectedTextColor = p.tinta,
+                        indicatorColor = Lima,
+                        unselectedIconColor = p.suave,
+                        unselectedTextColor = p.suave,
+                    )
+                    NavigationBarItem(
+                        selected = aba == Aba.FALTAS,
+                        onClick = { aba = Aba.FALTAS },
+                        icon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+                        label = { Text("Faltas", fontWeight = FontWeight.SemiBold) },
+                        colors = cores,
+                    )
+                    NavigationBarItem(
+                        selected = aba == Aba.NOTAS,
+                        onClick = { aba = Aba.NOTAS },
+                        icon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                        label = { Text("Notas", fontWeight = FontWeight.SemiBold) },
+                        colors = cores,
+                    )
+                }
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -154,6 +212,12 @@ fun FolgaApp(store: Store) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { inner ->
+        val pad = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = inner.calculateTopPadding() + 16.dp,
+            bottom = inner.calculateBottomPadding() + 100.dp,
+        )
         if (lista.isEmpty()) {
             Column(
                 Modifier.fillMaxSize().padding(inner).padding(32.dp),
@@ -166,15 +230,21 @@ fun FolgaApp(store: Store) {
                 Spacer(Modifier.height(4.dp))
                 Text("Toque em “Matéria” para adicionar a primeira.", color = p.suave, fontSize = 15.sp)
             }
+        } else if (aba == Aba.NOTAS) {
+            ListaNotas(
+                lista = lista,
+                meta = meta,
+                contentPadding = pad,
+                onMeta = { nova ->
+                    meta = nova.coerceIn(5.0, 10.0)
+                    store.saveMeta(meta)
+                },
+                onEditar = { notasDe = it },
+            )
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = inner.calculateTopPadding() + 16.dp,
-                    bottom = inner.calculateBottomPadding() + 100.dp,
-                ),
+                contentPadding = pad,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
@@ -204,6 +274,19 @@ fun FolgaApp(store: Store) {
         }
     }
 
+    notasDe?.let { alvo ->
+        EditorNotas(
+            m = alvo,
+            meta = meta,
+            onFechar = { notasDe = null },
+            onSalvar = { n ->
+                atualizar(lista.map { if (it.id == alvo.id) it.copy(notas = n) else it })
+                notasDe = null
+                avisar("Notas de ${alvo.nome} salvas")
+            },
+        )
+    }
+
     if (editorAberto) {
         val atual = editando
         EditorMateria(
@@ -211,7 +294,8 @@ fun FolgaApp(store: Store) {
             modelo = atual ?: lista.lastOrNull(),
             onFechar = { editorAberto = false },
             onSalvar = { m ->
-                atualizar(if (atual == null) lista + m else lista.map { if (it.id == m.id) m else it })
+                // O editor de matéria não mexe nas notas: mantém as que já estavam lançadas.
+                atualizar(if (atual == null) lista + m else lista.map { if (it.id == m.id) m.copy(notas = it.notas) else it })
                 editorAberto = false
                 avisar(if (atual == null) "Matéria adicionada" else "Matéria atualizada")
             },
@@ -253,7 +337,7 @@ fun FolgaApp(store: Store) {
 }
 
 @Composable
-private fun Logo(modifier: Modifier = Modifier) {
+internal fun Logo(modifier: Modifier = Modifier) {
     Box(
         modifier.clip(RoundedCornerShape(30)).background(Lima),
         contentAlignment = Alignment.Center,
@@ -274,7 +358,7 @@ private fun semestre(): String {
 }
 
 @Composable
-private fun Cabecalho(folgaMinima: Double, aulasFaltadas: Int, emRisco: Int, onMenu: () -> Unit) {
+private fun Cabecalho(resumos: List<Pair<String, String>>, rodape: String, onMenu: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -302,12 +386,12 @@ private fun Cabecalho(folgaMinima: Double, aulasFaltadas: Int, emRisco: Int, onM
         }
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Resumo(nf(folgaMinima), if (folgaMinima == 1.0) "dia de folga*" else "dias de folga*", true, Modifier.weight(1f))
-            Resumo("$aulasFaltadas", "aulas faltadas", false, Modifier.weight(1f))
-            Resumo("$emRisco", "em risco", false, Modifier.weight(1f))
+            resumos.forEachIndexed { i, (valor, rotulo) ->
+                Resumo(valor, rotulo, i == 0, Modifier.weight(1f))
+            }
         }
         Spacer(Modifier.height(8.dp))
-        Text("* na matéria mais apertada", color = Color(0xFFDCE1FF), fontSize = 12.sp)
+        Text(rodape, color = Color(0xFFDCE1FF), fontSize = 12.sp)
     }
 }
 
@@ -481,7 +565,7 @@ private fun Contador(
 }
 
 @Composable
-private fun BotaoContador(
+internal fun BotaoContador(
     simbolo: String,
     descricao: String,
     fundo: Color,

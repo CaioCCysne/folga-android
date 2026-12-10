@@ -18,6 +18,7 @@ data class Materia(
     val limitePct: Double = 25.0,
     val faltas: Int = 0,
     val atestados: Int = 0,
+    val notas: Notas = Notas(),
 ) {
     /** Quantas aulas pode faltar (ex.: 25% / 2,5% = 10 aulas). */
     val limiteAulas: Int get() = floor(limitePct / pctPorAula + 1e-9).toInt()
@@ -64,6 +65,72 @@ fun nf(x: Double): String {
 fun textoDias(d: Double): String = nf(d) + if (d == 1.0) " dia" else " dias"
 
 fun textoPct(p: Double): String = nf(p) + "%"
+
+/** Média com duas casas, como no boletim (7,25). */
+fun nf2(x: Double): String = String.format(ptBR, "%.2f", x)
+
+/** Nota digitada: até duas casas, sem zeros sobrando (7,5 · 8,25 · 6,0). */
+fun nfNota(x: Double): String {
+    val s = String.format(ptBR, "%.2f", x).trimEnd('0')
+    return if (s.endsWith(',')) s + "0" else s
+}
+
+const val QTD_TDES = 4
+
+/**
+ * Notas do semestre de uma matéria. Nota vazia = ainda não saiu.
+ * Média Parcial = AVP1 × 0,4 + AVP2 × 0,4 + Média dos TDEs × 0,2
+ */
+data class Notas(
+    val avp1: Double? = null,
+    val avp2: Double? = null,
+    val tdes: List<Double?> = List(QTD_TDES) { null },
+) {
+    val vazia: Boolean get() = avp1 == null && avp2 == null && tdes.all { it == null }
+
+    /** Média dos 4 TDEs; os que estão vazios contam como 0. */
+    val mediaTdes: Double? get() = if (tdes.all { it == null }) null else tdes.sumOf { it ?: 0.0 } / QTD_TDES
+
+    fun resultado(meta: Double): ResultadoNotas {
+        val a1 = avp1
+        val mt = mediaTdes
+        if (a1 == null || mt == null) return ResultadoNotas.Incompleto
+        val a2 = avp2
+        if (a2 != null) {
+            val m = a1 * 0.4 + a2 * 0.4 + mt * 0.2
+            return ResultadoNotas.Media(m, if (m >= meta - 1e-9) SituacaoNota.APROVADO else SituacaoNota.ABAIXO)
+        }
+        val precisa = (meta - a1 * 0.4 - mt * 0.2) / 0.4
+        val s = when {
+            precisa <= 0 -> SituacaoNota.GARANTIDO
+            precisa <= 6 -> SituacaoNota.TRANQUILO
+            precisa <= 10 -> SituacaoNota.ATENCAO
+            else -> SituacaoNota.INALCANCAVEL
+        }
+        return ResultadoNotas.PrecisaAvp2(max(0.0, precisa), s)
+    }
+}
+
+sealed interface ResultadoNotas {
+    val situacao: SituacaoNota
+
+    data object Incompleto : ResultadoNotas {
+        override val situacao = SituacaoNota.SEM_NOTAS
+    }
+
+    data class Media(val valor: Double, override val situacao: SituacaoNota) : ResultadoNotas
+    data class PrecisaAvp2(val nota: Double, override val situacao: SituacaoNota) : ResultadoNotas
+}
+
+enum class SituacaoNota(val rotulo: String) {
+    SEM_NOTAS("Sem notas"),
+    APROVADO("Aprovado"),
+    ABAIXO("Abaixo da média"),
+    GARANTIDO("Garantido"),
+    TRANQUILO("Tranquilo"),
+    ATENCAO("Atenção"),
+    INALCANCAVEL("Não alcança"),
+}
 
 val exemplos = listOf(
     Materia(1, "Cálculo II", faltas = 6, atestados = 2),
