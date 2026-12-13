@@ -96,7 +96,9 @@ internal fun ListaNotas(
         item {
             Text(
                 "Média parcial = AVP1 × 0,4 + AVP2 × 0,4 + média dos 4 TDEs × 0,2. " +
-                    "TDE vazio conta como 0. Sem a AVP2, o app mostra quanto você precisa tirar nela.",
+                    "TDE vazio conta como 0. Sem a AVP2, o app mostra quanto você precisa tirar nela. " +
+                    "Se a média parcial ficar abaixo da meta, mostra quanto tirar na AVF: " +
+                    "média final = (parcial + AVF) ÷ 2, precisa de 5,0, com AVF de pelo menos 4,0.",
                 color = p.suave, fontSize = 13.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             )
@@ -155,7 +157,7 @@ private fun CartaoNotas(m: Materia, meta: Double, onEditar: () -> Unit) {
     val mensagem = when (r) {
         is ResultadoNotas.Media ->
             if (r.situacao == SituacaoNota.APROVADO) "Acima da média de aprovação."
-            else "Faltam ${nf2(meta - r.valor)} pontos para a média ${nfNota(meta)}."
+            else "Faltam ${nf2(meta - r.valor)} pontos para a média ${nfNota(meta)}. Você vai para a AVF."
         is ResultadoNotas.PrecisaAvp2 -> when (r.situacao) {
             SituacaoNota.GARANTIDO -> "Você já tem ${nf2(n.garantidos())} pontos: passa mesmo zerando a AVP2."
             SituacaoNota.INALCANCAVEL -> "Passa de 10: não dá para chegar à média só com a AVP2."
@@ -209,6 +211,13 @@ private fun CartaoNotas(m: Materia, meta: Double, onEditar: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(mensagem, color = p.suave, fontSize = 13.sp)
 
+        if (r is ResultadoNotas.Media) {
+            r.precisaAvf?.let { avf ->
+                Spacer(Modifier.height(12.dp))
+                CartaoAvf(avf)
+            }
+        }
+
         Spacer(Modifier.height(14.dp))
         val lancados = n.tdes.count { it != null }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -216,6 +225,32 @@ private fun CartaoNotas(m: Materia, meta: Double, onEditar: () -> Unit) {
             CaixaNota("AVP2", n.avp2, "peso 40%", Modifier.weight(1f))
             CaixaNota("TDEs", n.mediaTdes, "$lancados de $QTD_TDES · 20%", Modifier.weight(1f))
         }
+    }
+}
+
+/** Quanto tirar na AVF para passar (média final ≥ 5,0 e AVF ≥ 4,0). */
+@Composable
+private fun CartaoAvf(avf: Double) {
+    val p = LocalPaleta.current
+    val pisoAvf = avf <= NOTA_MINIMA_AVF + 1e-9
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Tangerina.copy(alpha = 0.16f))
+            .border(1.dp, Tangerina.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Precisa na AVF", color = p.suave, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(nf2(avf), color = p.tinta, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Text(
+            if (pisoAvf) "Nota mínima da AVF.\nCom ela, a média final\nfica em ${nfNota(MEDIA_FINAL_AVF)} ou mais."
+            else "Média final = (parcial\n+ AVF) ÷ 2 ≥ ${nfNota(MEDIA_FINAL_AVF)}\ne AVF ≥ ${nfNota(NOTA_MINIMA_AVF)}.",
+            color = p.suave, fontSize = 12.sp, lineHeight = 15.sp,
+        )
     }
 }
 
@@ -331,6 +366,8 @@ internal fun EditorNotas(
                 Text(
                     when {
                         algumInvalido -> "Use notas de 0 a 10."
+                        r is ResultadoNotas.Media && r.precisaAvf != null ->
+                            "Média parcial ${nf2(r.valor)} · precisa de ${nf2(r.precisaAvf!!)} na AVF"
                         r is ResultadoNotas.Media -> "Média parcial ${nf2(r.valor)} · ${r.situacao.rotulo.lowercase()}"
                         r is ResultadoNotas.PrecisaAvp2 && r.situacao == SituacaoNota.GARANTIDO -> "Já passou, mesmo zerando a AVP2"
                         r is ResultadoNotas.PrecisaAvp2 -> "Precisa de ${nf2(r.nota)} na AVP2"

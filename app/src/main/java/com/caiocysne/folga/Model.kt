@@ -78,6 +78,17 @@ fun nfNota(x: Double): String {
 const val QTD_TDES = 4
 
 /**
+ * AVF: Média Final = Média Parcial × 0,5 + AVF × 0,5.
+ * Para passar, a média final precisa ser pelo menos 5,0 e a AVF pelo menos 4,0.
+ */
+const val MEDIA_FINAL_AVF = 5.0
+const val NOTA_MINIMA_AVF = 4.0
+
+/** Nota mínima na AVF para passar, dada a média parcial (sempre entre 4 e 10). */
+fun notaNecessariaAvf(mediaParcial: Double): Double =
+    max(NOTA_MINIMA_AVF, (MEDIA_FINAL_AVF - mediaParcial * 0.5) / 0.5)
+
+/**
  * Notas do semestre de uma matéria. Nota vazia = ainda não saiu.
  * Média Parcial = AVP1 × 0,4 + AVP2 × 0,4 + Média dos TDEs × 0,2
  */
@@ -118,7 +129,10 @@ sealed interface ResultadoNotas {
         override val situacao = SituacaoNota.SEM_NOTAS
     }
 
-    data class Media(val valor: Double, override val situacao: SituacaoNota) : ResultadoNotas
+    data class Media(val valor: Double, override val situacao: SituacaoNota) : ResultadoNotas {
+        /** Nota mínima na AVF quando a média parcial não atinge a meta; null se já passou. */
+        val precisaAvf: Double? get() = if (situacao == SituacaoNota.ABAIXO) notaNecessariaAvf(valor) else null
+    }
     data class PrecisaAvp2(val nota: Double, override val situacao: SituacaoNota) : ResultadoNotas
 }
 
